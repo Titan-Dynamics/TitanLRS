@@ -21,8 +21,10 @@
 typedef uint16_t voltageAnalogStorage_t;
 #if defined(PLATFORM_ESP8266)
 constexpr uint8_t VOLTAGE_SOURCE_COUNT = 1;
-#else
+#elif defined(PLATFORM_ESP32)
 constexpr uint8_t VOLTAGE_SOURCE_COUNT = 4;
+#elif defined(PLATFORM_STM32)
+constexpr uint8_t VOLTAGE_SOURCE_COUNT = 1;
 #endif
 
 typedef struct {
