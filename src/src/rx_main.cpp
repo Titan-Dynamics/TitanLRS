@@ -2206,12 +2206,6 @@ void resetConfigAndReboot()
 
 void setup()
 {
-#if defined(PLATFORM_STM32)
-    // Bench hack (NOXE V2 F411 test rig): keep the FC's OSD (SPI2, CS PB12) deselected so the
-    // radio owns SPI2. Remove after bench testing.
-    pinMode(PB12, OUTPUT);
-    digitalWrite(PB12, HIGH);
-#endif
     if (!options_init())
     {
         // In the failure case we set the logging to the null logger so nothing crashes
