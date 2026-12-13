@@ -714,6 +714,11 @@ void ICACHE_RAM_ATTR LR2021Driver::TXnb(uint8_t *data, const bool sendGeminiBuff
         }
     }
 
+    // The TX FIFO only gives up the bytes a transmission sends. A packet left in it by a
+    // transmission that never ran (a mode change or failed command in between) would go out in
+    // place of every packet after it, one behind, with a CRC that no longer matches the nonce.
+    CHECK("LR2021_SYSTEM_CLEAR_TX_FIFO_OC", hal.WriteCommand(LR2021_SYSTEM_CLEAR_TX_FIFO_OC, sendGeminiBuffer ? SX12XX_Radio_All : radioNumber));
+
     WORD_ALIGNED_ATTR uint8_t outBuffer[32] = {0};
     codec->encode(outBuffer, data, PayloadLength);
     if (sendGeminiBuffer)
