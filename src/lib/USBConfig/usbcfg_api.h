@@ -29,7 +29,7 @@
  * RF diagnostics (src/rf_diag.cpp, RF_DIAG). POST /rfdiag bodies, every field but `mode` optional
  * (missing ones keep their current value):
  *   {"mode": "rssi" | "cw", "band": "low" | "high", "channel": n, "hop": bool (rssi),
- *    "radio": 1 | 2 | 3 (bitmask; cw takes one), "bandwidth": Hz (rssi),
+ *    "radio": 1 | 2 | 3 (bitmask; 3 = both), "bandwidth": Hz (rssi),
  *    "power": PowerLevels_e (cw), "raw-power": dBm in 0.5 steps | null (cw, overrides power)}
  * and answer the GET /rfdiag document. Samples are whole dBm; one is taken every
  * `sample-period-us` per selected radio, tagged with the FHSS channel index when hopping:

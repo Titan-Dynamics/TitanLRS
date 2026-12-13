@@ -34,7 +34,7 @@ struct Settings
     bool highBand;      // false: FHSSconfig (sub-GHz), true: FHSSconfigDualBand (2.4 GHz)
     bool hop;           // RSSI: walk the band's FHSS sequence instead of sitting on `channel`
     uint8_t channel;
-    uint8_t radios;     // SX12XX_Radio_Number_t mask; exactly one radio for CW
+    uint8_t radios;     // SX12XX_Radio_Number_t mask; CW transmits on every radio in it
     uint32_t bandwidth; // RSSI receive bandwidth, Hz
     PowerLevels_e power;
     bool raw;           // CW: rawPower instead of the power table entry for `power`
@@ -236,7 +236,7 @@ static void startCw()
     // entry that happens to be the current level both take effect.
     POWERMGNT::setPower(s.raw ? POWERMGNT::getMaxPower() : s.power);
     Radio.SetOutputPower(s.raw ? s.rawPower : tablePower(s.highBand, s.power), !s.highBand);
-    // startCWTest() only touches the radio it is given; the other must not keep a carrier from
+    // startCWTest() only touches the radios it is given; any other must not keep a carrier from
     // an earlier run on it, or keep receiving.
     Radio.SetTxIdleMode();
     Radio.startCWTest(channelFreq(s.highBand, s.channel), s.radios);
@@ -390,10 +390,10 @@ const char *RfDiag_Apply(JsonVariantConst req, int &status)
             return "radio not available";
         next.radios = radios;
     }
-    if (next.mode == MODE_CW && next.radios == SX12XX_Radio_All)
+    // Both radios transmit only when asked for: starting CW from a scan on both radios without
+    // naming one keeps to radio 1.
+    if (next.mode == MODE_CW && s.mode != MODE_CW && next.radios == SX12XX_Radio_All && !req["radio"].is<int>())
     {
-        if (req["radio"].is<int>())
-            return "continuous wave runs on one radio at a time";
         next.radios = SX12XX_Radio_1;
     }
 
