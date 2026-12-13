@@ -176,15 +176,18 @@ def write_markdown(components, path):
            '- **Component IDs:** TX 241 (`MAV_COMP_ID_UART_BRIDGE`), receiver 68 (`MAV_COMP_ID_TELEMETRY_RADIO`). '
            'Build-time overrides: `-DTLRS_MAV_TX_COMPID=` / `-DTLRS_MAV_RX_COMPID=`.',
            '- **System ID:** taken from the first autopilot HEARTBEAT seen and kept for the session. Neither '
-           'component sends a HEARTBEAT until then, or for 5 s after start (then the TX uses 1 and the receiver '
-           'its Target SysID, or 1 on Auto).',
+           'component sends a HEARTBEAT until then, or for a while after start (TX: 10 s after it starts, '
+           'then it uses 1; receiver: 5 s, then its Target SysID, or 1 on Auto), so a GCS connects to the vehicle '
+           'rather than to the TX.',
            '- **Discovery:** each component sends a HEARTBEAT (TX: 1 Hz, on the GCS side only; receiver: when its '
            'link comes up, then every 10 s, to save airtime) with `autopilot = MAV_AUTOPILOT_INVALID`, '
            '`type = MAV_TYPE_GENERIC` and `custom_mode = 0x544C5253` (\"TLRS\"), which Titan Planner uses to load '
            '`TitanLRS.apm.pdef.xml`. MAVFTP requests are refused at once, so a GCS uses the parameter protocol. '
            'The TX starts its link as soon as a computer is on its USB port, without waiting for a GCS, so the '
            'vehicle is already heard when a GCS connects; no RC goes out until a handset or the GCS joystick '
-           'sends some. Any MAVLink from a GCS puts the TX in MAVLink mode and keeps it there (`TX_LINK_MODE`).',
+           'sends some. Any MAVLink from a GCS puts the TX in MAVLink mode and keeps it there (`TX_LINK_MODE`). '
+           'While it is not in MAVLink mode the TX sends a HEARTBEAT every 2 s on the GCS side, so a GCS that '
+           'waits to hear from a UDP link before it talks finds the TX, and puts it in MAVLink mode by answering.',
            '- **The flight controller never sees these components:** their frames only travel towards the GCS.',
            '- **Receiver writes** are saved by the receiver, which drops the link for a moment; the reply is sent first.',
            '']

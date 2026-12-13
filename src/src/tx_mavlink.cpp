@@ -27,8 +27,13 @@
 // Rate and band changes are applied by a deferred function, so wait before reading them back
 #define PARAM_REPLY_DELAY 100
 // A link mode change ends the GCS session, so it is applied after the reply has gone out
-// No heartbeat for this long after start unless the vehicle is seen, then sysid 1 (bench setups)
-#define HEARTBEAT_WAIT 5000
+// No heartbeat for this long after a GCS starts the TX unless the vehicle is seen, then sysid 1
+// (bench setups). Mission Planner connects to the first component it has seen 4 heartbeats from,
+// unless an autopilot (compid 1) has sent it 2 by then, so this gives the link time to come up and
+// the vehicle to be the one it connects to.
+#define HEARTBEAT_WAIT 10000
+// Heartbeats before anything has started the TX. Slow, as each one counts towards the 4 above.
+#define ANNOUNCE_INTERVAL 2000
 // A frame from the vehicle that has not completed by now was cut short by the link dropping
 #define DOWNLINK_FRAME_TIMEOUT 500
 // Likewise for a frame from a GCS, held until it completes
@@ -560,6 +565,19 @@ void TxMavlink_ForwardToGcs(const uint8_t *data, uint16_t size)
         writeToGcs(data + begin, size - begin);
     }
     lastVehicleByte = millis();
+}
+
+void TxMavlink_Announce(uint32_t now)
+{
+    static uint32_t lastAnnounce;
+    start(now);
+    server.holdHeartbeatWait(now);
+    if (now - lastAnnounce >= ANNOUNCE_INTERVAL)
+    {
+        lastAnnounce = now;
+        server.sendHeartbeatNow();
+        flushQueuedFrames();
+    }
 }
 
 void TxMavlink_Update(uint32_t now)

@@ -1759,6 +1759,14 @@ void loop()
       startLink();
     }
 #endif
+    // Let a GCS that listens before it talks (a UDP connection) find a TX that is not running as
+    // a MAVLink TX (a running one has TxMavlink_Update() for that), so it can make it one. Not
+    // over a USB handset, which has the USB serial port.
+    if ((connectionState == noCrossfire || config.GetLinkMode() != TX_MAVLINK_MODE)
+        && handsetSource != HANDSET_SOURCE_USB)
+    {
+      TxMavlink_Announce(now);
+    }
   }
 #endif
 

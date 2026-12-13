@@ -70,6 +70,15 @@ public:
     void tick(uint32_t now);
     // Takes effect once the system ID is known
     void sendHeartbeatSoon() { heartbeatDue_ = true; }
+    // For a component not in use yet: the wait for the vehicle (Config::heartbeatWaitMs) starts
+    // over from now, so it counts from when the component is put to use, not from begin()
+    void holdHeartbeatWait(uint32_t now)
+    {
+        if (!heartbeatStarted_)
+            startMs_ = now;
+    }
+    // One HEARTBEAT now, outside the schedule and without starting it
+    bool sendHeartbeatNow() { return send_ != nullptr && sendHeartbeat(); }
 
     uint8_t sysid() const;
     // 0 until the vehicle has been seen

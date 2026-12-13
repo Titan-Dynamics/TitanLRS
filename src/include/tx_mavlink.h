@@ -33,5 +33,8 @@ bool TxMavlink_GcsOnlyAllowed();
 bool TxMavlink_GcsOnlyChannels(uint32_t channels[], size_t channelCount, uint32_t now);
 void TxMavlink_ForwardToGcs(const uint8_t *data, uint16_t size);
 void TxMavlink_Update(uint32_t now);
+// Before anything has started the TX: an occasional heartbeat, so a GCS that listens before it
+// talks (a UDP connection) finds the TX and starts it by answering
+void TxMavlink_Announce(uint32_t now);
 
 #endif // TARGET_TX

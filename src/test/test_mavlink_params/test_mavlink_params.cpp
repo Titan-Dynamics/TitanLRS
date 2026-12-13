@@ -636,6 +636,27 @@ void test_frames_forwarded_as_received()
     TEST_ASSERT_TRUE(reserialised(other) == other);
 }
 
+void test_announce_holds_the_vehicle_wait()
+{
+    // As the TX before a GCS starts it: heartbeats on demand, and the wait for the vehicle counts
+    // from the last hold, not from begin()
+    start(5000);
+    server.holdHeartbeatWait(20000);
+    TEST_ASSERT_TRUE(server.sendHeartbeatNow());
+    TEST_ASSERT_EQUAL(1, countOf(MAVLINK_MSG_ID_HEARTBEAT));
+    TEST_ASSERT_EQUAL(1, sent.back().sysid);
+    TEST_ASSERT_FALSE(server.ready());
+    server.tick(24999);
+    TEST_ASSERT_EQUAL(1, countOf(MAVLINK_MSG_ID_HEARTBEAT));
+    server.tick(25000);
+    TEST_ASSERT_EQUAL(2, countOf(MAVLINK_MSG_ID_HEARTBEAT));
+    TEST_ASSERT_TRUE(server.ready());
+    // Once started, a hold changes nothing
+    server.holdHeartbeatWait(30000);
+    server.tick(26000);
+    TEST_ASSERT_EQUAL(3, countOf(MAVLINK_MSG_ID_HEARTBEAT));
+}
+
 void test_slow_heartbeat_and_heartbeat_on_request()
 {
     // As the receiver: every 10 s, plus one at once when its link comes up
@@ -691,6 +712,7 @@ int main(int argc, char **argv)
     RUN_TEST(test_is_addressed_to_us);
     RUN_TEST(test_send_as_component);
     RUN_TEST(test_frames_forwarded_as_received);
+    RUN_TEST(test_announce_holds_the_vehicle_wait);
     RUN_TEST(test_slow_heartbeat_and_heartbeat_on_request);
     RUN_TEST(test_version_from_string);
     UNITY_END();
