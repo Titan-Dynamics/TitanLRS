@@ -27,7 +27,6 @@
 // Rate and band changes are applied by a deferred function, so wait before reading them back
 #define PARAM_REPLY_DELAY 100
 // A link mode change ends the GCS session, so it is applied after the reply has gone out
-#define LINK_MODE_APPLY_DELAY 300
 // No heartbeat for this long after start unless the vehicle is seen, then sysid 1 (bench setups)
 #define HEARTBEAT_WAIT 5000
 // A frame from the vehicle that has not completed by now was cut short by the link dropping
@@ -71,7 +70,6 @@ static uint16_t queuedLen;
 static const uint16_t powerLevelsMw[PWR_COUNT] = {10, 25, 50, 100, 250, 500, 1000, 2000};
 
 // -1 for none
-static int8_t pendingLinkMode = -1;
 
 static bool isWhole(float value, float max)
 {
@@ -141,19 +139,15 @@ static const char *setAntennaMode(float value)
     return nullptr;
 }
 
-static float getLinkMode() { return pendingLinkMode >= 0 ? pendingLinkMode : config.GetLinkMode(); }
+static float getLinkMode() { return config.GetLinkMode(); }
 static const char *setLinkMode(float value)
 {
     if (!isWhole(value, TX_MAVLINK_MODE))
         return "not a link mode";
-    if (value == getLinkMode())
-        return nullptr;
-    // Leaving MAVLink keeps the switch mode, so the RX can follow from the sync packet while linked
-    pendingLinkMode = (int8_t)value;
-    deferExecutionMillis(LINK_MODE_APPLY_DELAY, []() {
-        config.SetLinkMode(pendingLinkMode);
-        pendingLinkMode = -1;
-    });
+    // A GCS holds the TX in MAVLink mode (its next frame would put it back), so only a handset
+    // changes it
+    if (value != TX_MAVLINK_MODE)
+        return "change it from the handset";
     return nullptr;
 }
 
@@ -271,7 +265,7 @@ static const MavParam params[] = {
     {"TX_ANT_MODE", hasAntennaMode, getAntennaMode, setAntennaMode, nullptr},
     // @Param: TX_LINK_MODE
     // @DisplayName: Link mode
-    // @Description: Normal carries RC and CRSF telemetry; MAVLink carries a MAVLink link to the GCS. Setting Normal ends this MAVLink session and the receiver changes to CRSF. At boot the TX returns to MAVLink if a GCS is sending MAVLink to it before a handset connects.
+    // @Description: Normal carries RC and CRSF telemetry; MAVLink carries a MAVLink link to the GCS. Any MAVLink from a GCS on the TX's USB port (serial or network) puts the TX in MAVLink mode and keeps it there, so a GCS cannot set Normal: change it from a handset with no GCS connected. While a handset has the TX armed, a GCS puts it in MAVLink mode on disarm.
     // @Values: 0:Normal,1:MAVLink
     // @User: Standard
     {"TX_LINK_MODE", hasRadio, getLinkMode, setLinkMode, nullptr},

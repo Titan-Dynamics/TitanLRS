@@ -181,7 +181,8 @@ def write_markdown(components, path):
            '- **Discovery:** each component sends a HEARTBEAT (TX: 1 Hz, on the GCS side only; receiver: when its '
            'link comes up, then every 10 s, to save airtime) with `autopilot = MAV_AUTOPILOT_INVALID`, '
            '`type = MAV_TYPE_GENERIC` and `custom_mode = 0x544C5253` (\"TLRS\"), which Titan Planner uses to load '
-           '`TitanLRS.apm.pdef.xml`. MAVFTP requests are refused at once, so a GCS uses the parameter protocol.',
+           '`TitanLRS.apm.pdef.xml`. MAVFTP requests are refused at once, so a GCS uses the parameter protocol. '
+           'Any MAVLink from a GCS puts the TX in MAVLink mode and keeps it there (`TX_LINK_MODE`).',
            '- **The flight controller never sees these components:** their frames only travel towards the GCS.',
            '- **Receiver writes** are saved by the receiver, which drops the link for a moment; the reply is sent first.',
            '']

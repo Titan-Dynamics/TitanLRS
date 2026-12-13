@@ -1163,19 +1163,34 @@ static uint16_t uartInputRoom()
   return free > TX_MAVLINK_HELD_FRAME_LEN ? free - TX_MAVLINK_HELD_FRAME_LEN : 0;
 }
 
+// Any MAVLink from a GCS on the USB port (serial or network) makes this a MAVLink TX and keeps it
+// one: only a handset takes it out of MAVLink mode, and the next frame from a GCS puts it back.
+// Not while a handset has it armed: the receiver changes its serial output with the mode, which
+// would cut off a flight controller taking CRSF from it. The change happens on disarm instead.
+static void gcsSeen()
+{
+  if (config.GetLinkMode() != TX_MAVLINK_MODE)
+  {
+    if (isArmed)
+      return;
+    // While transmitting, the change is applied by CheckConfigChangePending() like any other
+    config.SetLinkMode(TX_MAVLINK_MODE);
+  }
+  if (connectionState == noCrossfire)
+  {
+    mavlinkStartedTx = true;
+    UARTconnected();
+  }
+}
+
 static void HandleUSBSerialData(uint8_t *buf, uint16_t size)
 {
   if (size == 0)
     return;
 
-  if (connectionState == noCrossfire)
+  if (isThisAMavPacket(buf, size))
   {
-    if (isThisAMavPacket(buf, size))
-    {
-      config.SetLinkMode(TX_MAVLINK_MODE);
-      mavlinkStartedTx = true;
-      UARTconnected();
-    }
+    gcsSeen();
   }
 
   if (config.GetLinkMode() == TX_MAVLINK_MODE)
@@ -1192,11 +1207,9 @@ static void HandleUSBSerialData(uint8_t *buf, uint16_t size)
 // USB serial port, minus the CRSF parsing: nothing but MAVLink comes in over UDP.
 static void HandleMavlinkUdp(const uint8_t *buf, uint16_t size)
 {
-  if (connectionState == noCrossfire && isThisAMavPacket((uint8_t *)buf, size))
+  if (isThisAMavPacket((uint8_t *)buf, size))
   {
-    config.SetLinkMode(TX_MAVLINK_MODE);
-    mavlinkStartedTx = true;
-    UARTconnected();
+    gcsSeen();
   }
   if (config.GetLinkMode() == TX_MAVLINK_MODE)
   {
