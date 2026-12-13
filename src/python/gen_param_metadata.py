@@ -177,7 +177,7 @@ def write_markdown(components, path):
            'Build-time overrides: `-DTLRS_MAV_TX_COMPID=` / `-DTLRS_MAV_RX_COMPID=`.',
            '- **System ID:** taken from the first autopilot HEARTBEAT seen and kept for the session. Neither '
            'component sends a HEARTBEAT until then, or for 5 s after start (then the TX uses 1 and the receiver '
-           'its Target SysID).',
+           'its Target SysID, or 1 on Auto).',
            '- **Discovery:** each component sends a HEARTBEAT (TX: 1 Hz, on the GCS side only; receiver: when its '
            'link comes up, then every 10 s, to save airtime) with `autopilot = MAV_AUTOPILOT_INVALID`, '
            '`type = MAV_TYPE_GENERIC` and `custom_mode = 0x544C5253` (\"TLRS\"), which Titan Planner uses to load '

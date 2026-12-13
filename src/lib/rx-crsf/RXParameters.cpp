@@ -64,8 +64,8 @@ static int8Parameter luaTargetSysId = {
   {"Target SysID", CRSF_UINT8},
   {
     {
-      (uint8_t)1,       // value - default to 1
-      (uint8_t)1,       // min
+      (uint8_t)0,       // value - default to 0 (Auto: the flight controller's heartbeat)
+      (uint8_t)0,       // min
       (uint8_t)255,     // max
     }
   },
@@ -681,7 +681,7 @@ void RXEndpoint::updateParameters()
   if (config.GetSerialProtocol() == PROTOCOL_MAVLINK)
   {
     setUint8Value(&luaSourceSysId, config.GetSourceSysId() == 0 ? 255 : config.GetSourceSysId());  //display Source sysID if 0 display 255 to mimic logic in SerialMavlink.cpp
-    setUint8Value(&luaTargetSysId, config.GetTargetSysId() == 0 ? 1 : config.GetTargetSysId());  //display Target sysID if 0 display 1 to mimic logic in SerialMavlink.cpp
+    setUint8Value(&luaTargetSysId, config.GetTargetSysId());  // 0 is Auto, see RxMavlink_TargetSysid()
     LUA_FIELD_SHOW(luaSourceSysId)
     LUA_FIELD_SHOW(luaTargetSysId)
   }

@@ -108,10 +108,10 @@ static const char *setAntennaMode(float value)
     return nullptr;
 }
 
-static float getTargetSysid() { return config.GetTargetSysId() ? config.GetTargetSysId() : 1; }
+static float getTargetSysid() { return config.GetTargetSysId(); }
 static const char *setTargetSysid(float value)
 {
-    if (!isWhole(value, 255) || value == 0)
+    if (!isWhole(value, 255))
         return "not a system ID";
     // SerialMavlink picks it up from the config change event after the commit
     config.SetTargetSysId((uint8_t)value);
@@ -165,8 +165,8 @@ static const MavParam params[] = {
     {"RX_ANT_MODE", hasAntennaMode, getAntennaMode, setAntennaMode, nullptr},
     // @Param: RX_TGT_SYSID
     // @DisplayName: Target system ID
-    // @Description: System ID of the flight controller the receiver sends RC_CHANNELS_OVERRIDE to. Writing it drops the link for a moment while the receiver saves.
-    // @Range: 1 255
+    // @Description: System ID of the flight controller the receiver sends RC_CHANNELS_OVERRIDE to. 0 (Auto) uses the system ID in the heartbeat of the flight controller on the receiver's serial port, and 1 until one has been seen. Writing it drops the link for a moment while the receiver saves.
+    // @Range: 0 255
     // @User: Advanced
     {"RX_TGT_SYSID", nullptr, getTargetSysid, setTargetSysid, nullptr},
     // @Param: RX_SRC_SYSID
@@ -196,6 +196,13 @@ static bool queueFrame(const uint8_t *frame, uint16_t len)
 }
 
 static uint8_t fallbackSysid() { return config.GetTargetSysId() ? config.GetTargetSysId() : 1; }
+
+uint8_t RxMavlink_TargetSysid()
+{
+    if (config.GetTargetSysId() != 0)
+        return config.GetTargetSysId();
+    return server.vehicleSysid() != 0 ? server.vehicleSysid() : 1;
+}
 
 static void start()
 {

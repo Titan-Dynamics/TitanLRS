@@ -23,6 +23,9 @@ void RxMavlink_HandleGcs(const __mavlink_message *msg, uint32_t now);
 bool RxMavlink_IsAddressedToRx(const __mavlink_message *msg);
 void RxMavlink_DownlinkPopped(uint16_t count);
 void RxMavlink_Tick(uint32_t now, bool connected);
+// Where RC_CHANNELS_OVERRIDE goes: RX_TGT_SYSID, or with that on Auto (0) the flight controller
+// seen on the serial port, 1 until then
+uint8_t RxMavlink_TargetSysid();
 // A config commit drops the link, so hold it until the reply to a parameter write has gone out
 bool RxMavlink_HoldCommit(uint32_t now, bool downlinkBusy);
 
