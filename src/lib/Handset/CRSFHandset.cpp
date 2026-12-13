@@ -472,6 +472,12 @@ void CRSFHandset::duplex_set_TX() const
 
 int CRSFHandset::getMinPacketInterval() const
 {
+    // Without a handset on the UART the baud rate is only the autobaud's current guess, and
+    // nothing is paced by it (a MAVLink-only TX), so it must not limit the packet rate
+    if (!controllerConnected)
+    {
+        return 1;
+    }
     if (halfDuplex && UARTrequestedBaud == 115200) // Packet rate limited to 200Hz if we are on 115k baud on half-duplex module
     {
         return 5000;
