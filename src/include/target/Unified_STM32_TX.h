@@ -85,6 +85,16 @@
 #define POWER_OUTPUT_VALUES_DUAL hardware_i16_array(HARDWARE_power_values_dual)
 #define POWER_OUTPUT_VALUES_DUAL_COUNT hardware_int(HARDWARE_power_values_dual_count)
 #define POWER_OUTPUT_DACWRITE           0
+// PA/FEM supply trim: a DAC pin (power_dac) on the regulator feedback node, set per power level
+// alongside the Semtech power. power_dac_values are the RF_VDD voltages in mV, one per power level.
+// Absent -> rail left at its resistor-set voltage. Only MCUs with a DAC (H743: PA4/PA5) can drive it.
+#define GPIO_PIN_RFamp_DAC hardware_pin(HARDWARE_power_dac)
+#define POWER_OUTPUT_DAC_VALUES hardware_i16_array(HARDWARE_power_dac_values)
+#define POWER_OUTPUT_DAC_VALUES_COUNT hardware_int(HARDWARE_power_dac_values_count)
+// The Atlas Pro RF_VDD feedback network (LDO with a 0.8V reference, R24/R25/R34): the rail is linear
+// in the DAC voltage, RF_VDD_mV = 4896 - 1.0 * dac_mV, so 1596-4896mV is reachable.
+#define POWER_OUTPUT_DAC_RAIL_AT_0V_MV  4896
+#define POWER_OUTPUT_DAC_RAIL_PER_DAC   -1.0f
 
 // No PWM servo outputs
 #define GPIO_PIN_PWM_OUTPUTS_COUNT      0

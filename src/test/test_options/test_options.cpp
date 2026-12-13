@@ -96,6 +96,10 @@ void test_layout_tx()
     TEST_ASSERT_EQUAL(37, hardware_i16_array(HARDWARE_power_values)[3]);
     TEST_ASSERT_EQUAL(24, hardware_i16_array(HARDWARE_power_values_dual)[3]);
     TEST_ASSERT_EQUAL(3, hardware_int(HARDWARE_power_max));
+    TEST_ASSERT_EQUAL(hardware_ParsePinName("PA4"), hardware_pin(HARDWARE_power_dac));
+    TEST_ASSERT_EQUAL(4, hardware_int(HARDWARE_power_dac_values_count));
+    TEST_ASSERT_EQUAL(4100, hardware_i16_array(HARDWARE_power_dac_values)[0]);
+    TEST_ASSERT_EQUAL(4700, hardware_i16_array(HARDWARE_power_dac_values)[3]);
     // keys absent from the layout
     TEST_ASSERT_EQUAL(-1, hardware_pin(HARDWARE_button2));
     TEST_ASSERT_EQUAL(-1, hardware_pin(HARDWARE_led_blue));
@@ -112,6 +116,10 @@ void test_layout_rx()
     TEST_ASSERT_EQUAL(hardware_ParsePinName("PD6"), hardware_pin(HARDWARE_config_flash_cs));
     TEST_ASSERT_TRUE(hardware_flag(HARDWARE_button_active_high));
     TEST_ASSERT_EQUAL(4, hardware_int(HARDWARE_power_values_count));
+    // no supply DAC on this layout
+    TEST_ASSERT_EQUAL(-1, hardware_pin(HARDWARE_power_dac));
+    TEST_ASSERT_NULL(hardware_i16_array(HARDWARE_power_dac_values));
+    TEST_ASSERT_EQUAL(0, hardware_int(HARDWARE_power_dac_values_count));
 }
 
 void test_layout_integer_and_bad_pins()

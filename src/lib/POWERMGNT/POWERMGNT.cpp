@@ -66,6 +66,11 @@ PowerLevels_e crsfPowerToPower(uint8_t crsfpower)
  * - `POWER_OUTPUT_FIXED` which will provide the value to `Radio.SetOutputPower` function
  * - default is to use `Radio.SetOutputPower` function
  *
+ * Independently of the above, a target can define `GPIO_PIN_RFamp_DAC` and `POWER_OUTPUT_DAC_VALUES`
+ * (STM32 with a DAC) to set the PA/FEM supply rail per power level, written alongside the radio
+ * power. Each value is the RF_VDD voltage in mV, converted to the DAC pin voltage through the
+ * feedback network: RF_VDD_mV = `POWER_OUTPUT_DAC_RAIL_AT_0V_MV` + `POWER_OUTPUT_DAC_RAIL_PER_DAC` * dac_mV.
+ *
  * RX Targets
  * **********
  *
@@ -88,6 +93,53 @@ nvs_handle POWERMGNT::handle = 0;
 // If the index is higher than the array has values, return the LOWEST power value
 // Maybe the user will realize they can't just set MaxPower to 2000mW and get more power
 #define SAFE_GET_POWER_VALUE(values, idx) (((idx) < (values##_COUNT)) ? (values)[idx] : (values)[0])
+
+#if defined(GPIO_PIN_RFamp_DAC)
+#if defined(PLATFORM_STM32) && defined(HAL_DAC_MODULE_ENABLED) && !defined(HAL_DAC_MODULE_ONLY) && (defined(DAC1) || defined(DAC))
+#define HAS_RFAMP_DAC 1
+#define RFAMP_DAC_VREF_MV 3300
+#define RFAMP_DAC_FULL_SCALE 4095
+#endif
+
+// Power index whose DAC value is on the pin, -1 before the first write
+static int16_t RfAmpDacPowerIdx = -1;
+
+static void setRfAmpDac(uint8_t powerIdx)
+{
+    RfAmpDacPowerIdx = powerIdx;
+    if (GPIO_PIN_RFamp_DAC == UNDEF_PIN || POWER_OUTPUT_DAC_VALUES == nullptr || POWER_OUTPUT_DAC_VALUES_COUNT == 0)
+    {
+        return;
+    }
+    static bool dacStarted = false;
+    static bool dacFailed = false;
+    if (dacFailed)
+    {
+        return;
+    }
+#if defined(HAS_RFAMP_DAC)
+    const PinName pin = digitalPinToPinName(GPIO_PIN_RFamp_DAC);
+    if (!pin_in_pinmap(pin, PinMap_DAC))
+    {
+        ERRLN("power_dac pin is not a DAC output");
+        dacFailed = true;
+        return;
+    }
+    const int16_t railMv = SAFE_GET_POWER_VALUE(POWER_OUTPUT_DAC_VALUES, powerIdx);
+    const float dacMv = (railMv - POWER_OUTPUT_DAC_RAIL_AT_0V_MV) / POWER_OUTPUT_DAC_RAIL_PER_DAC;
+    // A rail beyond what the feedback network can reach is clamped to the nearest end of the DAC range
+    const int32_t mv = constrain((int32_t)lroundf(dacMv), 0, RFAMP_DAC_VREF_MV);
+    const uint32_t code = (uint32_t)(mv * RFAMP_DAC_FULL_SCALE + RFAMP_DAC_VREF_MV / 2) / RFAMP_DAC_VREF_MV;
+    dac_write_value(pin, code, dacStarted ? 0 : 1);
+    dacStarted = true;
+    DBGLN("power_dac RF_VDD %dmV -> DAC %dmV (%u)", (int)railMv, (int)mv, (unsigned)code);
+#else
+    (void)dacStarted;
+    ERRLN("This MCU does not have a DAC");
+    dacFailed = true;
+#endif
+}
+#endif
 
 PowerLevels_e POWERMGNT::incPower()
 {
@@ -189,6 +241,15 @@ void POWERMGNT::setPower(PowerLevels_e Power)
     #endif
 
     const uint8_t powerIdx = Power - getMinPower();
+#if defined(GPIO_PIN_RFamp_DAC)
+    // Raise the supply rail before driving the radio harder; lower it only once the radio has
+    // backed off, so the PA never sees the higher drive on the lower rail.
+    const bool steppingUp = (int16_t)powerIdx > RfAmpDacPowerIdx;
+    if (steppingUp)
+    {
+        setRfAmpDac(powerIdx);
+    }
+#endif
     if (POWER_OUTPUT_DACWRITE)
     {
         if (POWER_OUTPUT_VALUES2 != nullptr)
@@ -211,6 +272,13 @@ void POWERMGNT::setPower(PowerLevels_e Power)
     if (POWER_OUTPUT_VALUES_DUAL != nullptr)
     {
         Radio.SetOutputPower(SAFE_GET_POWER_VALUE(POWER_OUTPUT_VALUES_DUAL, powerIdx), false); // Set the high frequency power setting.
+    }
+#endif
+
+#if defined(GPIO_PIN_RFamp_DAC)
+    if (!steppingUp)
+    {
+        setRfAmpDac(powerIdx);
     }
 #endif
 

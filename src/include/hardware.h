@@ -59,6 +59,10 @@ typedef enum {
     HARDWARE_power_values2,
     HARDWARE_power_values_dual,
     HARDWARE_power_values_dual_count,
+    // DAC trimming the PA/FEM supply rail: one RF_VDD voltage (mV) per power level
+    HARDWARE_power_dac,
+    HARDWARE_power_dac_values,
+    HARDWARE_power_dac_values_count,
 
     // Input
     HARDWARE_joystick,
