@@ -25,6 +25,9 @@
 #include "devThermal.h"
 #include "mavlink_udp.h"
 #include "stm32_dfu.h"
+#if defined(USBCON)
+#include "usbd_composite_if.h"
+#endif
 #endif
 #if defined(PLATFORM_ESP32)
 #include "devBLE.h"
@@ -104,9 +107,9 @@ static uint32_t LastTLMpacketRecv_Ms = 0;
 static uint32_t LinkStatsLastReported_Ms = 0;
 static uint32_t RxDisconnected_Ms = 0;
 static bool commitInProgress = false;
-// MAVLink, not a handset, started the TX. With no handset since boot the GCS joystick then flies
-// (gcsOnly), and while it has nothing to send (gcsOnly without gcsOnlyRc) no RC goes out.
-static bool mavlinkStartedTx = false;
+// Something other than a handset started the TX: a computer on the USB port, or a GCS. Until a
+// handset sends RC (gcsOnly) no RC goes out, except the GCS joystick in MAVLink mode (gcsOnlyRc).
+static bool startedWithoutHandset = false;
 static volatile bool gcsOnly = false;
 static volatile bool gcsOnlyRc = false;
 
@@ -772,6 +775,8 @@ static void UARTdisconnected()
   linkStats.uplink_Link_quality = 0;
 }
 
+static void startLink();
+
 static void UARTconnected()
 {
   if (handsetSource == HANDSET_SOURCE_UNKNOWN)
@@ -779,6 +784,12 @@ static void UARTconnected()
     handsetSource = HANDSET_SOURCE_UART;
     if (usbProbe) { delete usbProbe; usbProbe = nullptr; }
   }
+  startLink();
+}
+
+// Start transmitting, without deciding where a handset is: a USB handset can still be found after
+static void startLink()
+{
   // The RF diagnostics override normal operation.
   if (connectionState == rfDiag) return;
   webserverPreventAutoStart = true;
@@ -1178,7 +1189,7 @@ static void gcsSeen()
   }
   if (connectionState == noCrossfire)
   {
-    mavlinkStartedTx = true;
+    startedWithoutHandset = true;
     UARTconnected();
   }
 }
@@ -1318,7 +1329,7 @@ static void HandleUARTin()
         {
           if (isThisAMavPacket(buf, size))
           {
-            mavlinkStartedTx = true;
+            startedWithoutHandset = true;
             UARTconnected();
           }
         }
@@ -1735,6 +1746,22 @@ void loop()
     devicesTriggerEvent(config.Commit());
   }
 
+#if defined(PLATFORM_STM32)
+  if (!firmwareOptions.is_airport)
+  {
+#if defined(USBCON)
+    // A computer on the USB port starts the link, so the vehicle is already being heard when the
+    // GCS on it connects (and the GCS settles on the vehicle, not the TX). Nothing goes out on the
+    // RC channels until a handset or the GCS joystick sends some.
+    if (connectionState == noCrossfire && USBComposite_hostConfigured())
+    {
+      startedWithoutHandset = true;
+      startLink();
+    }
+#endif
+  }
+#endif
+
   if (connectionState > MODE_STATES)
   {
     return;
@@ -1754,8 +1781,8 @@ void loop()
     {
       TxMavlink_Update(now);
     }
-    gcsOnly = mavlinkStartedTx && handset->GetRCdataLastRecv() == 0 && TxMavlink_GcsOnlyAllowed();
-    gcsOnlyRc = gcsOnly && TxMavlink_GcsOnlyChannels(ChannelData, CRSF_NUM_CHANNELS, now);
+    gcsOnly = startedWithoutHandset && handset->GetRCdataLastRecv() == 0;
+    gcsOnlyRc = gcsOnly && TxMavlink_GcsOnlyAllowed() && TxMavlink_GcsOnlyChannels(ChannelData, CRSF_NUM_CHANNELS, now);
     if (DataDlReceiver.HasFinishedData())
     {
       if (CRSFinBuffer[0] == CRSF_ADDRESS_USB)

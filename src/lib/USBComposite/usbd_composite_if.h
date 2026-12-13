@@ -43,6 +43,10 @@ extern USBD_HandleTypeDef hUSBD_Device_CDC;
 void USBComposite_init(void);
 void USBComposite_deInit(void);
 
+/* True while a host has enumerated and configured the device: any computer on the port, before
+ * it sends a byte. A charger never configures it. False again once the host goes (suspend). */
+bool USBComposite_hostConfigured(void);
+
 #ifdef __cplusplus
 }
 #endif

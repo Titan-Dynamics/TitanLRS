@@ -46,6 +46,11 @@ void USBComposite_init(void)
   }
 }
 
+bool USBComposite_hostConfigured(void)
+{
+  return USBComposite_initialized && (hUSBD_Device_CDC.dev_state == USBD_STATE_CONFIGURED);
+}
+
 void USBComposite_deInit(void)
 {
   if (USBComposite_initialized) {
