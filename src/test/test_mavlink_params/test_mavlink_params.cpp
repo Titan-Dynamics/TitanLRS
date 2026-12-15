@@ -248,6 +248,20 @@ void test_heartbeat_waits_for_vehicle_then_uses_fallback()
     TEST_ASSERT_EQUAL(2, countOf(MAVLINK_MSG_ID_HEARTBEAT));
 }
 
+void test_heartbeat_can_wait_for_the_vehicle_only()
+{
+    start(MavParamServer::WAIT_FOR_VEHICLE);
+    server.tick(100);
+    server.tick(0x80000000UL);
+    server.tick(0xFFFFFFF0UL);
+    TEST_ASSERT_EQUAL(0, countOf(MAVLINK_MSG_ID_HEARTBEAT));
+    TEST_ASSERT_FALSE(server.ready());
+    vehicleHeartbeat(7, 1, MAV_TYPE_QUADROTOR, MAV_AUTOPILOT_ARDUPILOTMEGA);
+    server.tick(0xFFFFFFF8UL);
+    TEST_ASSERT_EQUAL(1, countOf(MAVLINK_MSG_ID_HEARTBEAT));
+    TEST_ASSERT_EQUAL(7, sent.back().sysid);
+}
+
 void test_heartbeat_starts_with_vehicle_and_identifies_us()
 {
     start(5000);
@@ -696,6 +710,7 @@ int main(int argc, char **argv)
     RUN_TEST(test_listing_holds_during_a_list_download);
     RUN_TEST(test_set_reply_carries_the_new_count);
     RUN_TEST(test_heartbeat_waits_for_vehicle_then_uses_fallback);
+    RUN_TEST(test_heartbeat_can_wait_for_the_vehicle_only);
     RUN_TEST(test_heartbeat_starts_with_vehicle_and_identifies_us);
     RUN_TEST(test_sysid_latched_to_first_autopilot);
     RUN_TEST(test_request_list_paced_and_complete);

@@ -27,11 +27,12 @@
 // Rate and band changes are applied by a deferred function, so wait before reading them back
 #define PARAM_REPLY_DELAY 100
 // A link mode change ends the GCS session, so it is applied after the reply has gone out
-// No heartbeat for this long after a GCS starts the TX unless the vehicle is seen, then sysid 1
-// (bench setups). Mission Planner connects to the first component it has seen 4 heartbeats from,
-// unless an autopilot (compid 1) has sent it 2 by then, so this gives the link time to come up and
-// the vehicle to be the one it connects to.
-#define HEARTBEAT_WAIT 10000
+// Once started, no heartbeat until the vehicle has been seen. Mission Planner picks its target once,
+// at connect, from the heartbeats it gets in the first 30 s: an autopilot (compid 1) after 2, anything
+// else after 4. It doesn't move to a vehicle that turns up later, so a TX that heartbeats on its own
+// would keep it on the TX until it reconnects. With no vehicle, the TX is set up from its web page
+// or the handset instead.
+#define HEARTBEAT_WAIT MavParamServer::WAIT_FOR_VEHICLE
 // Heartbeats before anything has started the TX. Slow, as each one counts towards the 4 above.
 #define ANNOUNCE_INTERVAL 2000
 // A frame from the vehicle that has not completed by now was cut short by the link dropping

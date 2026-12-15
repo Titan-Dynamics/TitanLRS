@@ -176,8 +176,9 @@ def write_markdown(components, path):
            '- **Component IDs:** TX 241 (`MAV_COMP_ID_UART_BRIDGE`), receiver 68 (`MAV_COMP_ID_TELEMETRY_RADIO`). '
            'Build-time overrides: `-DTLRS_MAV_TX_COMPID=` / `-DTLRS_MAV_RX_COMPID=`.',
            '- **System ID:** taken from the first autopilot HEARTBEAT seen and kept for the session. Neither '
-           'component sends a HEARTBEAT until then, or for a while after start (TX: 10 s after it starts, '
-           'then it uses 1; receiver: 5 s, then its Target SysID, or 1 on Auto), so a GCS connects to the vehicle '
+           'component sends a HEARTBEAT until then (TX: not at all once its link has started, as Mission Planner '
+           'stays with whatever it connected to, so with no vehicle the TX is set up from its web page or the '
+           'handset; receiver: for 5 s, then its Target SysID, or 1 on Auto), so a GCS connects to the vehicle '
            'rather than to the TX.',
            '- **Discovery:** each component sends a HEARTBEAT (TX: 1 Hz, on the GCS side only; receiver: when its '
            'link comes up, then every 10 s, to save airtime) with `autopilot = MAV_AUTOPILOT_INVALID`, '

@@ -422,7 +422,8 @@ void MavParamServer::tick(uint32_t now)
     }
 
     const uint32_t heartbeatInterval = config_.heartbeatIntervalMs ? config_.heartbeatIntervalMs : DEFAULT_HEARTBEAT_INTERVAL_MS;
-    if (!heartbeatStarted_ && (vehicleSysid_ != 0 || timeReached(now, startMs_ + config_.heartbeatWaitMs)))
+    if (!heartbeatStarted_ && (vehicleSysid_ != 0 ||
+            (config_.heartbeatWaitMs != WAIT_FOR_VEHICLE && timeReached(now, startMs_ + config_.heartbeatWaitMs))))
     {
         heartbeatStarted_ = true;
         heartbeatDue_ = true;

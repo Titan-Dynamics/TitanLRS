@@ -44,13 +44,15 @@ class MavParamServer
 {
 public:
     typedef bool (*SendFn)(const uint8_t *frame, uint16_t len);
+    static constexpr uint32_t WAIT_FOR_VEHICLE = UINT32_MAX;
 
     struct Config
     {
         uint8_t compid;
         // Used until the vehicle has been seen
         uint8_t (*fallbackSysid)();
-        // No HEARTBEAT until the vehicle has been seen, or this long after begin()
+        // No HEARTBEAT until the vehicle has been seen, or this long after begin(). WAIT_FOR_VEHICLE
+        // for none at all until the vehicle has been seen
         uint32_t heartbeatWaitMs;
         // 0 for 1 s
         uint32_t heartbeatIntervalMs;
