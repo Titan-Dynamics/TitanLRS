@@ -247,6 +247,10 @@ static void capturePoll()
 // Rates tried this pass
 
 static bool rateTried[RATE_MAX];
+// Tried again this pass because the captures pointed at it after its visit
+static bool rateRetried[RATE_MAX];
+// The saved rate was tried this pass with nothing heard on its band: the TX was off
+static bool savedRateHeardSilent;
 
 // Rates with the same radio config are covered by one visit, as the SYNC carries the actual rate
 static void markRateTried(uint8_t index)
@@ -258,10 +262,23 @@ static void markRateTried(uint8_t index)
     }
 }
 
+static void markRateRetried(uint8_t index)
+{
+    for (uint8_t i = 0; i < RATE_MAX; i++)
+    {
+        if (isSameRadioConfig(i, index))
+            rateRetried[i] = true;
+    }
+}
+
 static void clearRatesTried()
 {
     memset(rateTried, 0, sizeof(rateTried));
+    memset(rateRetried, 0, sizeof(rateRetried));
+    savedRateHeardSilent = false;
 }
+
+static uint8_t savedRate();
 
 /////////////////////////////////////////////////////////////////////////////////////////////////
 // Ranking the rates on what has been captured
@@ -319,18 +336,21 @@ static void printRanking(const RateSignature sigs[RATE_MAX], const BandCapture c
 {
     for (uint8_t slot = 0; slot < SLOT_COUNT; slot++)
         printCapture(slot, captures[slot], captures[slot].bursts == live.bursts);
-    DBGLN("FP rank of untried (score x10):");
+    DBGLN("FP rank (score x10, * tried):");
     for (size_t i = 0; i < count; i++)
     {
         const RateSignature &sig = sigs[order[i]];
         const char *band = sig.onBand[SLOT_900] && sig.onBand[SLOT_2G4] ? "dual" : sig.onBand[SLOT_2G4] ? "2G4" : "900";
-        DBGLN("FP %u. rate %u %s %uus hop %u airtime %u/%uus: %d", i + 1, order[i], band, sig.intervalUs,
-            sig.hopInterval, sig.airtimeUs[SLOT_900], sig.airtimeUs[SLOT_2G4], (int32_t)(scores[order[i]] * 10));
+        DBGLN("FP %u. rate %u%s %s %uus hop %u airtime %u/%uus: %d", i + 1, order[i], rateTried[order[i]] ? "*" : "",
+            band, sig.intervalUs, sig.hopInterval, sig.airtimeUs[SLOT_900], sig.airtimeUs[SLOT_2G4],
+            (int32_t)(scores[order[i]] * 10));
     }
 }
 #endif
 
-// The best untried supported rate, or RATE_MAX if every rate has been tried
+// The best untried supported rate, or RATE_MAX if every rate has been tried. A rate already tried
+// this pass comes back once if the TX wasn't on when it was tried: the saved rate, which is tried
+// first, when the TX starts after the RX
 static uint8_t bestNextRate()
 {
     static_assert(RATE_MAX <= MAX_RATES, "RateFingerprint rate limit");
@@ -339,11 +359,30 @@ static uint8_t bestNextRate()
     for (uint8_t i = 0; i < RATE_MAX; i++)
     {
         sigs[i] = signatureFor(i);
-        candidate[i] = isSupportedRFRate(i) && !rateTried[i];
+        candidate[i] = isSupportedRFRate(i) && !rateRetried[i];
     }
     BandCapture captures[SLOT_COUNT];
     Tuning tuning;
     currentCaptures(captures, tuning.resolutionUs);
+
+    // Its band silent while the saved rate was tried, and heard now: the TX has come on since, and
+    // is most likely on the saved rate. Rates with two packets per hop can't be told apart by
+    // their bursts when the TX sends only one of them (telemetry 1:2, as MAVLink always is), so
+    // this doesn't wait for the fingerprint to name the rate
+    const uint8_t saved = savedRate();
+    const uint8_t savedSlot = slotFor(get_elrs_airRateConfig(saved));
+    const BandCapture &savedBand = captures[savedSlot];
+    // (A dwell short enough to end before the noise floor is found, as K1000's is, has no
+    // capture: that counts as not heard too)
+    if (isSameRadioConfig(ExpressLRS_currAirRate_Modparams->index, saved))
+        savedRateHeardSilent = !(savedBand.valid && savedBand.count > 0);
+    if (savedRateHeardSilent && !rateRetried[saved] && savedBand.valid && savedBand.count > 0)
+    {
+        DBGLN("FP saved rate %u band heard since it was tried, trying it again", saved);
+        markRateRetried(saved);
+        return saved;
+    }
+
     uint8_t order[RATE_MAX];
     float scores[RATE_MAX];
     // The saved rate is always tried first, so it needs no prior here
@@ -351,7 +390,19 @@ static uint8_t bestNextRate()
 #if defined(DEBUG_RATE_FINGERPRINT)
     printRanking(sigs, captures, order, scores, count);
 #endif
-    return count ? order[0] : RATE_MAX;
+    for (size_t i = 0; i < count; i++)
+    {
+        const uint8_t rate = order[i];
+        if (!rateTried[rate])
+            return rate;
+        if (i == 0 && scores[rate] > 0)
+        {
+            DBGLN("FP evidence for rate %u, trying it again", rate);
+            markRateRetried(rate);
+            return rate;
+        }
+    }
+    return RATE_MAX;
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////
