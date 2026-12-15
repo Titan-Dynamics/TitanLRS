@@ -148,12 +148,28 @@ bool LR2021Driver::Begin(const uint32_t lowBandFreq, const uint32_t highBandFreq
     // 6.4.2 Calibrate
     constexpr uint8_t calibrate = 0x7F;
     CHECK("LR2021_SYSTEM_CALIBRATE_OC", hal.WriteCommand(LR2021_SYSTEM_CALIBRATE_OC, &calibrate, 1, SX12XX_Radio_All, 10000));
+    WaitForCalibration();
 
     // 6.4.2 CalibFE
     const uint8_t calibrateFE[]{static_cast<uint8_t>((lowBandFreq / 4000000) >> 8), static_cast<uint8_t>(lowBandFreq / 4000000), static_cast<uint8_t>(((highBandFreq / 4000000) >> 8) | 0x80), static_cast<uint8_t>(highBandFreq / 4000000)};
     CHECK("LR2021_SYSTEM_CALIBRATE_FRONTEND_OC", hal.WriteCommand(LR2021_SYSTEM_CALIBRATE_FRONTEND_OC, calibrateFE, sizeof(calibrateFE), SX12XX_Radio_All, 30000));
+    WaitForCalibration();
 
     return true;
+}
+
+// A calibration can keep a radio busy for longer than the command timeouts allow for (on the
+// Atlas TX both radios were still busy 10ms after Calibrate, which also starts the TCXO). A
+// command sent to a busy radio is dropped without an error, so whatever came next was lost on
+// whichever radio was still busy: the front end calibration, then the start of Config(). With
+// radio 1's modulation lost its packets outran the packet interval, its TX done never came and
+// the TX stopped hopping. Wait for both radios, but never hang boot on a dead one.
+void LR2021Driver::WaitForCalibration()
+{
+    const uint32_t start = micros();
+    while (!hal.WaitOnBusy(SX12XX_Radio_All, 1000) && micros() - start < 500000U)
+    {
+    }
 }
 
 // 12.2.1 SetTxCw

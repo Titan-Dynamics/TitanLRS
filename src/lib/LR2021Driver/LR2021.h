@@ -93,6 +93,7 @@ private:
 
     void SetDioIrqParams(uint8_t dio);
     void SetDioAsRfSwitch();
+    void WaitForCalibration();
     void CorrectRegisterForSF6(uint8_t sf, SX12XX_Radio_Number_t radioNumber);
 
     uint32_t GetIrqStatus(SX12XX_Radio_Number_t radioNumber);
