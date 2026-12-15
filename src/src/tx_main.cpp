@@ -879,11 +879,12 @@ static void CheckConfigChangePending()
     if (syncSpamCounter > 0)
       return;
 
-#if defined(PLATFORM_STM32)
-    ConfigChangeCommit();
-#else
-    // wait until no longer transmitting
-    while (busyTransmitting);
+    // On STM32 as well: with the config in SPI flash nothing stalls the radio timer during the
+    // commit, so a rate change reconfigured the radios while packets were still being sent to
+    // them. The interleaved commands left a radio misconfigured and the link never came back.
+    // Wait until no longer transmitting, but not forever if a TX done went missing
+    const uint32_t waitStart = micros();
+    while (busyTransmitting && micros() - waitStart < 20000U);
     // Set the commitInProgress flag to prevent any other RF SPI traffic during the commit from RX or scheduled TX
     commitInProgress = true;
     // If telemetry expected in the next interval, the radio was in RX mode
@@ -896,7 +897,6 @@ static void CheckConfigChangePending()
       TelemetryRcvPhase = ttrpTransmitting;
     }
     ConfigChangeCommit();
-#endif
   }
 }
 
