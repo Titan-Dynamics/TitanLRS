@@ -10,6 +10,7 @@
  *
  *   0x000000  sector 0   elrs_eeprom blob (lib/elrs_eeprom/elrs_eeprom.cpp)
  *   0x001000  sector 1   hw_override_header_t + `len` bytes of layout JSON
+ *   0x002000  sector 2   RX connected-rate quick save log (lib/CONFIG/config.cpp)
  *
  * Validity rules (all must hold, or the override is ignored and the flashed layout is used):
  *   - magic == 'T','L','H','W' and version == HW_OVERRIDE_VERSION

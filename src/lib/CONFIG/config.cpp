@@ -1299,6 +1299,7 @@ RxConfig::GetPowerOnCounter() const
  * into the config at the next boot, when nothing is connected.
  * - ESP8266: one byte per entry, the rate, in the empty sector after the power on counter
  * - ESP32: a single u8 NVS key holding the rate, in its own namespace
+ * - STM32: one byte per entry, the rate, in sector 2 of the config flash (W25Q64)
  */
 static uint8_t quickSavedRate = 0xFF; // rate already saved, so nothing to write if it hasn't changed
 static uint8_t quickSaveRate;
@@ -1390,6 +1391,103 @@ void ICACHE_RAM_ATTR RxConfig::SetConnectedRate(uint8_t rateIdx)
         quickSaveRate = rateIdx;
         m_quickSavePending = true;
     }
+}
+
+#elif defined(PLATFORM_STM32)
+#include "W25Q64.h"
+// Sector 2 of the config flash, after the config blob and the hardware layout override
+// (hardware_override_stm32.h). Erased to 0xFF; each entry is programmed over an erased byte, so
+// an append is one byte program (well under a ms) and no erase. The radio is on its own SPI bus.
+static constexpr uint32_t QUICK_LOG_ADDR = 0x002000UL;
+static constexpr uint32_t QUICK_LOG_SIZE = 4096;
+static constexpr uint8_t QUICK_LOG_EMPTY = 0xFF;
+static uint32_t quickLogOffset = 0;
+
+void RxConfig::LoadQuickSave()
+{
+    W25Q64 *flash = elrs_ConfigFlash();
+    quickSavedRate = m_config.rateInitialIdx;
+    if (flash == nullptr)
+    {
+        return;
+    }
+
+    // Entries run up to the first erased byte. A value that isn't a rate can only come from a write
+    // cut short by power loss, so ignore it
+    uint8_t chunk[64];
+    int lastRate = -1;
+    bool dirty = false;
+    quickLogOffset = QUICK_LOG_SIZE;
+    for (uint32_t offset = 0; offset < QUICK_LOG_SIZE && quickLogOffset == QUICK_LOG_SIZE; offset += sizeof(chunk))
+    {
+        flash->read(QUICK_LOG_ADDR + offset, chunk, sizeof(chunk));
+        for (uint32_t i = 0; i < sizeof(chunk); i++)
+        {
+            if (chunk[i] == QUICK_LOG_EMPTY)
+            {
+                quickLogOffset = offset + i;
+                break;
+            }
+            dirty = true;
+            if (chunk[i] < RATE_MAX)
+                lastRate = chunk[i];
+        }
+    }
+
+    if (lastRate >= 0)
+    {
+        // Connected last time: the power on counter was reset, and this is the rate to start on
+        DBGLN("Quick save: connected on rate %u", lastRate);
+        if (m_config.rateInitialIdx != lastRate)
+        {
+            m_config.rateInitialIdx = lastRate;
+            m_modified |= EVENT_CONFIG_MODEL_CHANGED;
+        }
+        if (m_config.powerOnCounter != 0)
+        {
+            m_config.powerOnCounter = 0;
+            m_modified |= EVENT_CONFIG_POWER_COUNT_CHANGED;
+        }
+        Commit();
+    }
+    if (dirty)
+    {
+        flash->sectorErase4K(QUICK_LOG_ADDR);
+        quickLogOffset = 0;
+    }
+    quickSavedRate = m_config.rateInitialIdx;
+}
+
+void RxConfig::CommitQuickSave()
+{
+    m_quickSavePending = false;
+    W25Q64 *flash = elrs_ConfigFlash();
+    if (flash == nullptr)
+    {
+        // No config flash: settings only live in RAM, which already has it
+        return;
+    }
+    if (quickLogOffset >= QUICK_LOG_SIZE)
+    {
+        // Log full, which shouldn't happen as it's cleared every boot. Fall back to a full commit
+        m_modified |= EVENT_CONFIG_MODEL_CHANGED | EVENT_CONFIG_POWER_COUNT_CHANGED;
+        return;
+    }
+    const uint8_t rate = quickSaveRate;
+    flash->pageProgram(QUICK_LOG_ADDR + quickLogOffset, &rate, 1);
+    ++quickLogOffset;
+    quickSavedRate = rate;
+}
+
+void ICACHE_RAM_ATTR RxConfig::SetConnectedRate(uint8_t rateIdx)
+{
+    if (rateIdx != quickSavedRate || m_config.powerOnCounter != 0)
+    {
+        quickSaveRate = rateIdx;
+        m_quickSavePending = true;
+    }
+    m_config.rateInitialIdx = rateIdx;
+    m_config.powerOnCounter = 0;
 }
 
 #else
