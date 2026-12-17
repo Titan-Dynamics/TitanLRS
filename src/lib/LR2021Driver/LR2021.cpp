@@ -158,12 +158,7 @@ bool LR2021Driver::Begin(const uint32_t lowBandFreq, const uint32_t highBandFreq
     return true;
 }
 
-// A calibration can keep a radio busy for longer than the command timeouts allow for (on the
-// Atlas TX both radios were still busy 10ms after Calibrate, which also starts the TCXO). A
-// command sent to a busy radio is dropped without an error, so whatever came next was lost on
-// whichever radio was still busy: the front end calibration, then the start of Config(). With
-// radio 1's modulation lost its packets outran the packet interval, its TX done never came and
-// the TX stopped hopping. Wait for both radios, but never hang boot on a dead one.
+// Wait for both radios to finish calibration, but never hang boot on a dead one.
 void LR2021Driver::WaitForCalibration()
 {
     const uint32_t start = micros();
