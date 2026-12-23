@@ -234,7 +234,7 @@ static void startCw()
     // POWERMGNT keeps the bookkeeping (fan threshold, reported power) in step; the radio's
     // output setting for this band is then written directly, so a raw setting and a table
     // entry that happens to be the current level both take effect.
-    POWERMGNT::setPower(s.raw ? POWERMGNT::getMaxPower() : s.power);
+    POWERMGNT::setPower(s.raw ? POWERMGNT::getHardwareMaxPower() : s.power);
     Radio.SetOutputPower(s.raw ? s.rawPower : tablePower(s.highBand, s.power), !s.highBand);
     // startCWTest() only touches the radio it is given; the other must not keep a carrier from
     // an earlier run on it, or keep receiving.
@@ -278,7 +278,7 @@ static void describeBand(JsonArray bands, bool high)
     raw["max"] = rawPowerMax(high) / 2.0f;
     raw["step"] = 0.5f;
     JsonArray table = band["power-values"].to<JsonArray>();
-    for (int level = POWERMGNT::getMinPower(); level <= POWERMGNT::getMaxPower(); level++)
+    for (int level = POWERMGNT::getMinPower(); level <= POWERMGNT::getHardwareMaxPower(); level++)
     {
         table.add(tablePower(high, (PowerLevels_e)level) / 2.0f);
     }
@@ -305,7 +305,7 @@ void RfDiag_Describe(JsonObject out)
     }
 
     JsonArray levels = out["power-levels"].to<JsonArray>();
-    for (int level = POWERMGNT::getMinPower(); level <= POWERMGNT::getMaxPower(); level++)
+    for (int level = POWERMGNT::getMinPower(); level <= POWERMGNT::getHardwareMaxPower(); level++)
     {
         JsonObject entry = levels.add<JsonObject>();
         entry["level"] = level;
@@ -407,7 +407,7 @@ const char *RfDiag_Apply(JsonVariantConst req, int &status)
     if (req["power"].is<int>())
     {
         const int power = req["power"];
-        if (power < POWERMGNT::getMinPower() || power > POWERMGNT::getMaxPower())
+        if (power < POWERMGNT::getMinPower() || power > POWERMGNT::getHardwareMaxPower())
             return "power level out of range";
         next.power = (PowerLevels_e)power;
     }

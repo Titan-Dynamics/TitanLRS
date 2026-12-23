@@ -27,13 +27,16 @@ extern RXEndpoint crsfReceiver;
 
 #if defined(Regulatory_Domain_EU_CE_2400)
 #if defined(RADIO_LR1121) || defined(RADIO_LR2021)
-char strPowerLevels[] = "10/10;25/25;25/50;25/100;25/250;25/500;25/1000;25/2000;MatchTX ";
+static const char strPowerLevelsAll[] = "10/10;25/25;25/50;25/100;25/250;25/500;25/1000;25/2000;MatchTX ";
 #else
-char strPowerLevels[] = "10;25;50;100;250;500;1000;2000;MatchTX ";
+static const char strPowerLevelsAll[] = "10;25;50;100;250;500;1000;2000;MatchTX ";
 #endif
 #else
-char strPowerLevels[] = "10;25;50;100;250;500;1000;2000;MatchTX ";
+static const char strPowerLevelsAll[] = "10;25;50;100;250;500;1000;2000;MatchTX ";
 #endif
+// The levels between MinPower and the max power of the RF band in use
+static char strPowerLevels[sizeof(strPowerLevelsAll)];
+static uint8_t powerOptionsMax;
 static char modelString[] = "000";
 static char pwmModes[] = "50Hz;60Hz;100Hz;160Hz;333Hz;400Hz;10kHzDuty;On/Off;DShot;DShot 3D;Serial RX;Serial TX;I2C SCL;I2C SDA;Serial2 RX;Serial2 TX";
 
@@ -512,7 +515,7 @@ static void luaparamSetPower(propertiesCommon* item, uint8_t arg)
 {
   UNUSED(item);
   uint8_t newPower = arg + POWERMGNT::getMinPower();
-  if (newPower > POWERMGNT::getMaxPower())
+  if (newPower > powerOptionsMax)
   {
     newPower = PWR_MATCH_TX;
   }
@@ -571,9 +574,10 @@ void RXEndpoint::registerParameters()
     });
   }
 
-  if (POWERMGNT::getMinPower() != POWERMGNT::getMaxPower())
+  if (POWERMGNT::getMinPower() != POWERMGNT::getHardwareMaxPower())
   {
-    filterOptions(&luaTlmPower, POWERMGNT::getMinPower(), POWERMGNT::getMaxPower(), strPowerLevels);
+    powerOptionsMax = POWERMGNT::getMaxPower();
+    filterOptions(&luaTlmPower, POWERMGNT::getMinPower(), powerOptionsMax, strPowerLevelsAll, strPowerLevels);
     strcat(strPowerLevels, ";MatchTX ");
     registerParameter(&luaTlmPower, &luaparamSetPower);
   }
@@ -647,10 +651,17 @@ void RXEndpoint::updateParameters()
     setTextSelectionValue(&luaAntennaGroup, config.GetAntennaGroup());
   }
 
-  if (MinPower != MaxPower)
+  if (strPowerLevels[0])
   {
-    // The last item (for MatchTX) will be MaxPower - MinPower + 1
-    uint8_t luaPwrVal = (config.GetPower() == PWR_MATCH_TX) ? POWERMGNT::getMaxPower() + 1 : config.GetPower();
+    // The RF band in use limits the power levels offered
+    if (powerOptionsMax != POWERMGNT::getMaxPower())
+    {
+      powerOptionsMax = POWERMGNT::getMaxPower();
+      filterOptions(&luaTlmPower, POWERMGNT::getMinPower(), powerOptionsMax, strPowerLevelsAll, strPowerLevels);
+      strcat(strPowerLevels, ";MatchTX ");
+    }
+    // The last item (for MatchTX) will be powerOptionsMax - MinPower + 1
+    uint8_t luaPwrVal = (config.GetPower() == PWR_MATCH_TX) ? powerOptionsMax + 1 : std::min<uint8_t>(config.GetPower(), powerOptionsMax);
     setTextSelectionValue(&luaTlmPower, luaPwrVal - POWERMGNT::getMinPower());
   }
 

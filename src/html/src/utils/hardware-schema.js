@@ -316,6 +316,20 @@ const HARDWARE_SCHEMA = [
                 ],
                 desc: "Maximum selectable power output"
             },
+            /* FEATURE: HAS_DUAL_BAND */
+            {
+                id: 'power_max_dual',
+                label: 'Max Power (2.4GHz)',
+                type: 'select',
+                options: [
+                    {value: '', label: 'No separate limit'},
+                    {value: 0, label: '10mW'}, {value: 1, label: '25mW'}, {value: 2, label: '50mW'},
+                    {value: 3, label: '100mW'}, {value: 4, label: '250mW'}, {value: 5, label: '500mW'},
+                    {value: 6, label: '1000mW'}, {value: 7, label: '2000mW'}
+                ],
+                desc: 'Highest selectable power on the 2.4GHz band of a dual band Tx/Rx; Max Power then applies to sub-GHz only. With no separate limit, Max Power applies to both bands'
+            },
+            /* /FEATURE: HAS_DUAL_BAND */
             {
                 id: 'power_default',
                 label: 'Default Power',

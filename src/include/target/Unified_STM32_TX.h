@@ -77,6 +77,7 @@
 // Power output
 #define MinPower (PowerLevels_e)hardware_int(HARDWARE_power_min)
 #define MaxPower (PowerLevels_e)hardware_int(HARDWARE_power_max)
+#define MaxPowerDual hardware_int(HARDWARE_power_max_dual)
 #define DefaultPower (PowerLevels_e)hardware_int(HARDWARE_power_default)
 #define POWER_OUTPUT_VALUES hardware_i16_array(HARDWARE_power_values)
 #define POWER_OUTPUT_VALUES_COUNT hardware_int(HARDWARE_power_values_count)

@@ -504,6 +504,8 @@ void SetRFLinkRate(uint8_t index) // Set speed of RF link
 #if defined(RADIO_LR1121) || defined(RADIO_LR2021)
   FHSSusePrimaryFreqBand = !RadioBandMod::isB2G4(ModParams->radio_type);
   FHSSuseDualBand = RadioBandMod::isBDUAL(ModParams->radio_type);
+  // The new band can have a different power limit, which Config() must commit
+  POWERMGNT::reapplyPower();
 #endif
 
   Radio.Config(ModParams->bw, ModParams->sf, ModParams->cr, FHSSgetInitialFreq(),
@@ -824,6 +826,8 @@ void ResetPower()
 static void ChangeRadioParams()
 {
   ModelUpdatePending = false;
+  // A model saved before its band had a lower power limit is capped to it
+  config.SetPower(config.GetPower());
   ResetPower(); // Call before SetRFLinkRate(). The LR1121 Radio lib can now set the correct output power in Config().
   SetRFLinkRate(config.GetRate());
   LbtEnableIfRequired();

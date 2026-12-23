@@ -103,23 +103,18 @@ protected:
     void sendCommandResponse(commandParameter *cmd, commandStep_e step, const char *message);
 
     /**
-     * Filters a set of selectable options within a provided range and modifies
-     * the input string in place.
-     *
-     * This function processes the input string `allOptions` to retain only the
-     * options within the range specified by `min` and `max`. The relevant portion
-     * of the options is then assigned to the `options` member of the provided
-     * `selectionParameter` object.
+     * Copies the selectable options within a provided range into `out`, and
+     * assigns `out` to the `options` member of the provided `selectionParameter`.
+     * `allOptions` is not modified, so the range can be filtered again later.
      *
      * @param parameter A pointer to a `selectionParameter` instance that will
      *                   hold the filtered options.
      * @param min The minimum index of the selection range to include.
      * @param max The maximum index of the selection range to include.
-     * @param allOptions A modifiable string containing all available options.
-     *                   Options are separated by semicolons (';'). This string
-     *                   will be modified to exclude options outside of the given range.
+     * @param allOptions All available options, separated by semicolons (';').
+     * @param out Buffer for the filtered options, at least as large as `allOptions`.
      */
-    static void filterOptions(selectionParameter *parameter, uint8_t min, uint8_t max, char *allOptions);
+    static void filterOptions(selectionParameter *parameter, uint8_t min, uint8_t max, const char *allOptions, char *out);
 
     /**
      * Sets the value of a text selection parameter in the CRSF interface.

@@ -53,13 +53,16 @@ extern char backpackVersion[];
 
 #if defined(Regulatory_Domain_EU_CE_2400)
 #if defined(RADIO_LR1121) || defined(RADIO_LR2021)
-char strPowerLevels[] = "10/10;25/25;25/50;25/100;25/250;25/500;25/1000;25/2000;MatchTX ";
+static const char strPowerLevelsAll[] = "10/10;25/25;25/50;25/100;25/250;25/500;25/1000;25/2000;MatchTX ";
 #else
-char strPowerLevels[] = "10;25;50;100;250;500;1000;2000;MatchTX ";
+static const char strPowerLevelsAll[] = "10;25;50;100;250;500;1000;2000;MatchTX ";
 #endif
 #else
-char strPowerLevels[] = "10;25;50;100;250;500;1000;2000;MatchTX ";
+static const char strPowerLevelsAll[] = "10;25;50;100;250;500;1000;2000;MatchTX ";
 #endif
+// The levels between MinPower and the max power of the RF band in use
+static char strPowerLevels[sizeof(strPowerLevelsAll)];
+static uint8_t powerOptionsMax;
 static char pwrFolderDynamicName[] = "TX Power (1000 Dynamic)";
 static char vtxFolderDynamicName[] = "VTX Admin (OFF:C:1 Aux11 )";
 static char modelMatchUnit[] = " (ID: 00)";
@@ -903,7 +906,8 @@ void TXModuleEndpoint::registerParameters()
 
     // POWER folder
     registerParameter(&luaPowerFolder);
-    filterOptions(&luaPower, POWERMGNT::getMinPower(), POWERMGNT::getMaxPower(), strPowerLevels);
+    powerOptionsMax = POWERMGNT::getMaxPower();
+    filterOptions(&luaPower, POWERMGNT::getMinPower(), powerOptionsMax, strPowerLevelsAll, strPowerLevels);
     registerParameter(&luaPower, [this](propertiesCommon *item, uint8_t arg) {
       SetPowerMax(constrain(arg + POWERMGNT::getMinPower(), POWERMGNT::getMinPower(), POWERMGNT::getMaxPower()));
     }, luaPowerFolder.common.id);
@@ -1044,6 +1048,12 @@ void TXModuleEndpoint::updateParameters()
   setTextSelectionValue(&luaLinkMode, config.GetLinkMode());
   updateModelID();
   setTextSelectionValue(&luaModelMatch, (uint8_t)config.GetModelMatch());
+  // The RF band in use limits the power levels offered
+  if (strPowerLevels[0] && powerOptionsMax != POWERMGNT::getMaxPower())
+  {
+    powerOptionsMax = POWERMGNT::getMaxPower();
+    filterOptions(&luaPower, POWERMGNT::getMinPower(), powerOptionsMax, strPowerLevelsAll, strPowerLevels);
+  }
   setTextSelectionValue(&luaPower, config.GetPower() - MinPower);
   if (GPIO_PIN_FAN_EN != UNDEF_PIN || GPIO_PIN_FAN_PWM != UNDEF_PIN)
   {

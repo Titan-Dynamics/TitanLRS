@@ -1,7 +1,5 @@
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
-#include <string>
 #include <unity.h>
 
 #include "options.h"
@@ -17,27 +15,29 @@ void test_apply_doc_rx_ignores_tx_keys();
 
 static_assert(sizeof(titan_slot_t) == 2716, "titan_slot_t layout is shared with the web flasher");
 
-static std::string readFixture(const char *name)
-{
-    std::string path(__FILE__);
-    path = path.substr(0, path.find_last_of('/') + 1) + name;
-    FILE *f = fopen(path.c_str(), "rb");
-    TEST_ASSERT_NOT_NULL_MESSAGE(f, path.c_str());
-    std::string out;
-    char buf[256];
-    size_t n;
-    while ((n = fread(buf, 1, sizeof(buf), f)) > 0)
-    {
-        out.append(buf, n);
-    }
-    fclose(f);
-    return out;
-}
+// Mock dual radio STM32 layouts, holding just the keys the tests check
+static const char *const txLayout = R"({
+    "serial_rx": "PB10", "serial_tx": "PB10",
+    "radio_nss": "PE0", "radio_nss_2": "PE8", "radio_dcdc": true,
+    "config_flash_cs": "PD6", "config_flash_sck": "PB3", "config_flash_miso": "PB4", "config_flash_mosi": "PD7",
+    "button_active_high": true,
+    "power_max": 3, "power_max_dual": 2,
+    "power_values": [19, 25, 31, 37],
+    "power_values_dual": [0, 8, 16, 24]
+})";
 
-static void loadLayout(const char *name)
+static const char *const rxLayout = R"({
+    "serial_rx": "PB11", "serial_tx": "PB10",
+    "radio_nss": "PE0", "radio_nss_2": "PE8",
+    "config_flash_cs": "PD6",
+    "button_active_high": true,
+    "power_values": [19, 25, 31, 37]
+})";
+
+static void loadLayout(const char *json)
 {
     JsonDocument doc;
-    TEST_ASSERT_FALSE(deserializeJson(doc, readFixture(name)));
+    TEST_ASSERT_FALSE(deserializeJson(doc, json));
     hardware_ClearAllFields();
     hardware_LoadFieldsFromDoc(doc);
 }
@@ -77,11 +77,11 @@ void test_parse_pin_name()
     TEST_ASSERT_EQUAL(-1, hardware_ParsePinName(nullptr));
 }
 
-// ---- layout fixtures (Part C) ----------------------------------------------------------
+// ---- layouts ---------------------------------------------------------------------------
 
 void test_layout_tx()
 {
-    loadLayout("TD LR2021 STM32H7 Gemini TX.json");
+    loadLayout(txLayout);
     TEST_ASSERT_EQUAL(hardware_ParsePinName("PE0"), hardware_pin(HARDWARE_radio_nss));
     TEST_ASSERT_EQUAL(hardware_ParsePinName("PE8"), hardware_pin(HARDWARE_radio_nss_2));
     TEST_ASSERT_EQUAL(hardware_ParsePinName("PB10"), hardware_pin(HARDWARE_serial_rx));
@@ -96,6 +96,7 @@ void test_layout_tx()
     TEST_ASSERT_EQUAL(37, hardware_i16_array(HARDWARE_power_values)[3]);
     TEST_ASSERT_EQUAL(24, hardware_i16_array(HARDWARE_power_values_dual)[3]);
     TEST_ASSERT_EQUAL(3, hardware_int(HARDWARE_power_max));
+    TEST_ASSERT_EQUAL(2, hardware_int(HARDWARE_power_max_dual));
     // keys absent from the layout
     TEST_ASSERT_EQUAL(-1, hardware_pin(HARDWARE_button2));
     TEST_ASSERT_EQUAL(-1, hardware_pin(HARDWARE_led_blue));
@@ -104,7 +105,7 @@ void test_layout_tx()
 
 void test_layout_rx()
 {
-    loadLayout("TD LR2021 STM32H7 Gemini RX.json");
+    loadLayout(rxLayout);
     TEST_ASSERT_EQUAL(hardware_ParsePinName("PE0"), hardware_pin(HARDWARE_radio_nss));
     TEST_ASSERT_EQUAL(hardware_ParsePinName("PE8"), hardware_pin(HARDWARE_radio_nss_2));
     TEST_ASSERT_EQUAL(hardware_ParsePinName("PB11"), hardware_pin(HARDWARE_serial_rx));
@@ -112,6 +113,8 @@ void test_layout_rx()
     TEST_ASSERT_EQUAL(hardware_ParsePinName("PD6"), hardware_pin(HARDWARE_config_flash_cs));
     TEST_ASSERT_TRUE(hardware_flag(HARDWARE_button_active_high));
     TEST_ASSERT_EQUAL(4, hardware_int(HARDWARE_power_values_count));
+    // absent: the 2.4GHz band uses power_max
+    TEST_ASSERT_EQUAL(-1, hardware_int(HARDWARE_power_max_dual));
 }
 
 void test_layout_integer_and_bad_pins()
@@ -249,7 +252,7 @@ void test_override_invalid()
 void test_apply_override()
 {
     JsonDocument slot;
-    TEST_ASSERT_FALSE(deserializeJson(slot, readFixture("TD LR2021 STM32H7 Gemini TX.json")));
+    TEST_ASSERT_FALSE(deserializeJson(slot, txLayout));
     JsonDocument over;
     TEST_ASSERT_FALSE(deserializeJson(over, R"({"radio_nss":"PE4","radio_sck":"PE12","config_flash_cs":"PA4","config_flash_sck":"PA5"})"));
 

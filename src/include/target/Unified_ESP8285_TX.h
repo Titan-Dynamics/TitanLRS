@@ -32,6 +32,7 @@
 #define LBT_RSSI_THRESHOLD_OFFSET_DB hardware_int(HARDWARE_power_lna_gain)
 #define MinPower (PowerLevels_e)hardware_int(HARDWARE_power_min)
 #define MaxPower (PowerLevels_e)hardware_int(HARDWARE_power_max)
+#define MaxPowerDual hardware_int(HARDWARE_power_max_dual)
 #define DefaultPower (PowerLevels_e)hardware_int(HARDWARE_power_default)
 
 #define POWER_OUTPUT_DACWRITE false // Not supported on 8285 based hardware

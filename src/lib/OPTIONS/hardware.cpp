@@ -54,6 +54,7 @@ static const struct {
     {HARDWARE_power_lna_gain, "power_lna_gain", INT},
     {HARDWARE_power_min, "power_min", INT},
     {HARDWARE_power_max, "power_max", INT},
+    {HARDWARE_power_max_dual, "power_max_dual", INT},
     {HARDWARE_power_default, "power_default", INT},
     {HARDWARE_power_pdet, "power_pdet", INT},
     {HARDWARE_power_pdet_intercept, "power_pdet_intercept", FLOAT},

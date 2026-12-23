@@ -69,11 +69,11 @@ static const char *setProtocol2(float value)
 }
 #endif
 
-static bool hasTlmPower() { return POWERMGNT::getMinPower() != POWERMGNT::getMaxPower(); }
+static bool hasTlmPower() { return POWERMGNT::getMinPower() != POWERMGNT::getHardwareMaxPower(); }
 static float getTlmPower()
 {
     const uint8_t power = config.GetPower();
-    return power < PWR_COUNT ? powerLevelsMw[power] : 0;
+    return power < PWR_COUNT ? powerLevelsMw[std::min<uint8_t>(power, POWERMGNT::getMaxPower())] : 0;
 }
 static const char *setTlmPower(float value)
 {

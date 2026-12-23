@@ -386,6 +386,8 @@ void SetRFLinkRate(uint8_t index, bool bindMode) // Set speed of RF link
 #if defined(RADIO_LR1121) || defined(RADIO_LR2021)
     FHSSusePrimaryFreqBand = !RadioBandMod::isB2G4(ModParams->radio_type);
     FHSSuseDualBand = RadioBandMod::isBDUAL(ModParams->radio_type);
+    // The new band can have a different power limit, which Config() must commit
+    POWERMGNT::reapplyPower();
 #endif
 
     Radio.Config(ModParams->bw, ModParams->sf, ModParams->cr, FHSSgetInitialFreq(),

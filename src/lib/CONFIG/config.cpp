@@ -589,6 +589,8 @@ TxConfig::SetRate(uint8_t rate)
     {
         m_model->rate = rate;
         m_modified |= EVENT_CONFIG_MODEL_CHANGED;
+        // The band of the new rate might be capped at a lower power limit, set power.
+        SetPower(GetPower());
     }
 }
 
@@ -605,6 +607,7 @@ TxConfig::SetTlm(uint8_t tlm)
 void
 TxConfig::SetPower(uint8_t power)
 {
+    power = std::min<uint8_t>(power, POWERMGNT::getMaxPowerForRate(GetRate()));
     if (GetPower() != power)
     {
         m_model->power = power;

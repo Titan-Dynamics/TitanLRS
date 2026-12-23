@@ -45,6 +45,7 @@ PowerLevels_e crsfPowerToPower(uint8_t crsfpower)
 #include "common.h"
 #include "device.h"
 #include "helpers.h"
+#include "FHSS.h"
 
 /*
  * Moves the power management values and special cases out of the main code and into `targets.h`.
@@ -56,6 +57,11 @@ PowerLevels_e crsfPowerToPower(uint8_t crsfpower)
  * - `MinPower`, the minimum power level supported
  * - `MaxPower`, the absolute maximum power level supported
  * - `POWER_OUTPUT_VALUES` array of values to be used to set appropriate power level from `MinPower` to `MaxPower`
+ *
+ * Dual band (LR1121/LR2021) targets also define
+ * - `POWER_OUTPUT_VALUES_DUAL` the values for the 2.4GHz band, indexed from `MinPower` like `POWER_OUTPUT_VALUES`
+ * - `MaxPowerDual` the maximum power level on the 2.4GHz band, or negative (unset) to use `MaxPower`.
+ *   `MaxPower` is then the limit of the sub-GHz band only.
  *
  * A target can also define one of the following to configure how the output power is set, the value given to the function
  * is the value from the `POWER_OUTPUT_VALUES` array.
@@ -77,6 +83,7 @@ PowerLevels_e crsfPowerToPower(uint8_t crsfpower)
 PowerLevels_e PowerLevelContainer::CurrentPower = PWR_COUNT; // default "undefined" initial value
 PowerLevels_e POWERMGNT::FanEnableThreshold = PWR_250mW;
 int8_t POWERMGNT::CurrentSX1280Power = 0;
+PowerLevels_e POWERMGNT::LastSetPower = PWR_COUNT;
 
 extern bool isUsingPrimaryFreqBand();
 
@@ -149,6 +156,67 @@ uint8_t POWERMGNT::getPowerIndBm()
     }
 }
 
+PowerLevels_e POWERMGNT::getBandMaxPower(bool highBand)
+{
+    PowerLevels_e power = MaxPower;
+#if defined(RADIO_LR1121) || defined(RADIO_LR2021)
+    if (highBand && MaxPowerDual >= 0)
+    {
+        power = (PowerLevels_e)MaxPowerDual;
+    }
+#else
+    UNUSED(highBand);
+#endif
+#if defined(Regulatory_Domain_EU_CE_2400)
+    if (power > PWR_100mW)
+    {
+        power = PWR_100mW;
+    }
+#endif
+    return std::max(power, MinPower);
+}
+
+PowerLevels_e POWERMGNT::getHardwareMaxPower()
+{
+#if defined(RADIO_LR1121) || defined(RADIO_LR2021)
+    const bool hasLowBand = POWER_OUTPUT_VALUES_COUNT != 0;
+    const bool hasHighBand = POWER_OUTPUT_VALUES_DUAL_COUNT != 0;
+    if (hasLowBand && hasHighBand)
+    {
+        return std::max(getBandMaxPower(false), getBandMaxPower(true));
+    }
+    return getBandMaxPower(hasHighBand);
+#else
+    return getBandMaxPower(false);
+#endif
+}
+
+static PowerLevels_e maxPowerForBands(bool primaryBand, bool dualBand)
+{
+    // In dual band mode each band's output is capped separately in setPower()
+    if (dualBand)
+    {
+        return POWERMGNT::getHardwareMaxPower();
+    }
+    return POWERMGNT::getBandMaxPower(!primaryBand);
+}
+
+PowerLevels_e POWERMGNT::getMaxPower()
+{
+    return maxPowerForBands(FHSSusePrimaryFreqBand, FHSSuseDualBand);
+}
+
+PowerLevels_e POWERMGNT::getMaxPowerForRate(uint8_t rateIndex)
+{
+#if defined(RADIO_LR1121) || defined(RADIO_LR2021)
+    const auto radioType = get_elrs_airRateConfig(rateIndex)->radio_type;
+    return maxPowerForBands(!RadioBandMod::isB2G4(radioType), RadioBandMod::isBDUAL(radioType));
+#else
+    UNUSED(rateIndex);
+    return getBandMaxPower(false);
+#endif
+}
+
 void POWERMGNT::init()
 {
     PowerLevelContainer::CurrentPower = PWR_COUNT;
@@ -173,8 +241,17 @@ void POWERMGNT::setDefaultPower()
     setPower(getDefaultPower());
 }
 
+void POWERMGNT::reapplyPower()
+{
+    if (LastSetPower != PWR_COUNT)
+    {
+        setPower(LastSetPower);
+    }
+}
+
 void POWERMGNT::setPower(PowerLevels_e Power)
 {
+    LastSetPower = constrain(Power, getMinPower(), getHardwareMaxPower());
     Power = constrain(Power, getMinPower(), getMaxPower());
     if (Power == CurrentPower)
         return;
@@ -188,7 +265,7 @@ void POWERMGNT::setPower(PowerLevels_e Power)
     }
     #endif
 
-    const uint8_t powerIdx = Power - getMinPower();
+    const uint8_t powerIdx = std::min(Power, getBandMaxPower(false)) - getMinPower();
     if (POWER_OUTPUT_DACWRITE)
     {
         if (POWER_OUTPUT_VALUES2 != nullptr)
@@ -210,7 +287,8 @@ void POWERMGNT::setPower(PowerLevels_e Power)
 #if defined(RADIO_LR1121) || defined(RADIO_LR2021)
     if (POWER_OUTPUT_VALUES_DUAL != nullptr)
     {
-        Radio.SetOutputPower(SAFE_GET_POWER_VALUE(POWER_OUTPUT_VALUES_DUAL, powerIdx), false); // Set the high frequency power setting.
+        const uint8_t highBandIdx = std::min(Power, getBandMaxPower(true)) - getMinPower();
+        Radio.SetOutputPower(SAFE_GET_POWER_VALUE(POWER_OUTPUT_VALUES_DUAL, highBandIdx), false); // Set the high frequency power setting.
     }
 #endif
 

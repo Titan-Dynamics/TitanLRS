@@ -39,6 +39,7 @@ class POWERMGNT : public PowerLevelContainer
 
 private:
     static int8_t CurrentSX1280Power;
+    static PowerLevels_e LastSetPower;
     static PowerLevels_e FanEnableThreshold;
 #if defined(PLATFORM_ESP32)
     static nvs_handle  handle;
@@ -47,11 +48,17 @@ private:
 
 public:
     /**
-     * @brief Set the power level, constrained to MinPower..MaxPower
+     * @brief Set the power level, constrained to MinPower..getMaxPower()
      *
      * @param Power the power level to set
      */
     static void setPower(PowerLevels_e Power);
+
+    /**
+     * @brief Repeat the last setPower() under the RF band(s) now in use. The power is set before
+     * SetRFLinkRate() switches band, so it was constrained to the previous band's limit.
+     */
+    static void reapplyPower();
 
     /**
      * @brief Increment to the next higher power level, capped at MaxPower
@@ -82,21 +89,35 @@ public:
     static PowerLevels_e getMinPower() { return MinPower; }
 
     /**
-     * @brief Get the MaxPower level supported by this device.
+     * @brief Get the maximum power level selectable on the RF band(s) currently in use.
+     * A dual band device can have a lower limit on its 2.4GHz band (power_max_dual).
      *
      * @return PowerLevels_e the maximum power level supported
      */
-    static PowerLevels_e getMaxPower() {
-        PowerLevels_e power;
-        power = MaxPower;
-        #if defined(Regulatory_Domain_EU_CE_2400)
-            if (power > PWR_100mW)
-            {
-                power = PWR_100mW;
-            }
-        #endif
-        return power;
-    }
+    static PowerLevels_e getMaxPower();
+
+    /**
+     * @brief Get the maximum power level selectable on the RF band(s) of a packet rate.
+     *
+     * @param rateIndex index into the air rate table
+     * @return PowerLevels_e the maximum power level supported at that rate
+     */
+    static PowerLevels_e getMaxPowerForRate(uint8_t rateIndex);
+
+    /**
+     * @brief Get the maximum power level of one RF band, whichever band is in use.
+     *
+     * @param highBand true for the 2.4GHz band of a dual band device
+     * @return PowerLevels_e the maximum power level of that band
+     */
+    static PowerLevels_e getBandMaxPower(bool highBand);
+
+    /**
+     * @brief Get the highest power level of any band this device has.
+     *
+     * @return PowerLevels_e the maximum power level of the device
+     */
+    static PowerLevels_e getHardwareMaxPower();
 
     /**
      * @brief Get the Default power level for this device
